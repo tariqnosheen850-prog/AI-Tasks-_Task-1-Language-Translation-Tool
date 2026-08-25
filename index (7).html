@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Lingua Bridge — Translation Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ink: #1a2238;
+    --ink-soft: #2e3757;
+    --parchment: #f6f1e6;
+    --parchment-dim: #ece4d2;
+    --gold: #c9a227;
+    --gold-soft: #e4c968;
+    --rose: #b25a5f;
+    --slate: #8b93a7;
+    --line: #d8cfb8;
+    --ok: #4a7a5e;
+    --err: #b0413e;
+    --radius: 4px;
+    --shadow: 0 2px 0 rgba(26,34,56,0.06);
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--parchment);
+    color: var(--ink);
+    font-family: 'Inter', sans-serif;
+    min-height: 100vh;
+    display: flex;
+    justify-content: center;
+    padding: 48px 20px 80px;
+  }
+
+  .wrap {
+    width: 100%;
+    max-width: 960px;
+  }
+
+  header {
+    margin-bottom: 40px;
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+    border-bottom: 1px solid var(--line);
+    padding-bottom: 20px;
+  }
+
+  .brand {
+    font-family: 'Fraunces', serif;
+    font-size: 30px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+  }
+  .brand em {
+    font-style: italic;
+    color: var(--rose);
+  }
+
+  .brand-sub {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--slate);
+  }
+
+  /* ---- language selector bar ---- */
+  .lang-bar {
+    display: grid;
+    grid-template-columns: 1fr 60px 1fr;
+    align-items: center;
+    gap: 14px;
+    margin-bottom: 4px;
+  }
+
+  .lang-select {
+    position: relative;
+  }
+
+  .lang-select label {
+    display: block;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--slate);
+    margin-bottom: 6px;
+  }
+
+  select {
+    width: 100%;
+    appearance: none;
+    background: var(--parchment);
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
+    padding: 12px 36px 12px 14px;
+    font-family: 'Fraunces', serif;
+    font-size: 17px;
+    font-weight: 600;
+    color: var(--ink);
+    cursor: pointer;
+    background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'><path fill='%231a2238' d='M5 7l5 6 5-6z'/></svg>");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    background-size: 16px;
+  }
+  select:focus-visible {
+    outline: 2px solid var(--gold);
+    outline-offset: 2px;
+  }
+
+  .swap-btn {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    border: 1px solid var(--ink);
+    background: var(--ink);
+    color: var(--parchment);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    margin-top: 18px;
+    transition: transform 0.35s cubic-bezier(.2,.8,.2,1), background 0.2s;
+    justify-self: center;
+  }
+  .swap-btn:hover { background: var(--rose); }
+  .swap-btn.spin svg { animation: spin360 0.4s ease; }
+  @keyframes spin360 { from { transform: rotate(0deg);} to { transform: rotate(180deg);} }
+  .swap-btn svg { width: 18px; height: 18px; }
+
+  /* ---- panels + bridge ---- */
+  .panels {
+    position: relative;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    margin-top: 18px;
+    border: 1px solid var(--ink);
+    border-radius: var(--radius);
+    overflow: hidden;
+    background: #fffdf8;
+  }
+
+  .panel {
+    padding: 20px 20px 16px;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+  }
+  .panel.source { border-right: 1px solid var(--line); }
+
+  .panel-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .panel-label {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--slate);
+  }
+  .char-count {
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    color: var(--slate);
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 180px;
+    resize: vertical;
+    border: none;
+    background: transparent;
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    line-height: 1.5;
+    color: var(--ink);
+    padding: 0;
+  }
+  textarea:focus { outline: none; }
+  textarea::placeholder { color: #b8b0a0; font-style: italic; }
+
+  .output-text {
+    font-family: 'Fraunces', serif;
+    font-size: 18px;
+    line-height: 1.5;
+    min-height: 180px;
+    color: var(--ink);
+    white-space: pre-wrap;
+    word-break: break-word;
+  }
+  .output-text.placeholder { color: #b8b0a0; font-style: italic; }
+  .output-text[lang="ur"], .output-text[lang="ar"], .output-text[lang="fa"] {
+    direction: rtl;
+    font-family: 'Noto Nastaliq Urdu', 'Fraunces', serif;
+    font-size: 20px;
+  }
+
+  .panel-foot {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+    margin-top: 12px;
+    border-top: 1px dashed var(--line);
+    padding-top: 10px;
+  }
+
+  .icon-btn {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: none;
+    border: 1px solid var(--slate);
+    border-radius: var(--radius);
+    padding: 6px 10px;
+    font-family: 'Inter', sans-serif;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-soft);
+    cursor: pointer;
+    transition: border-color 0.15s, color 0.15s, background 0.15s;
+  }
+  .icon-btn:hover:not(:disabled) {
+    border-color: var(--ink);
+    color: var(--ink);
+    background: var(--parchment-dim);
+  }
+  .icon-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+  .icon-btn svg { width: 13px; height: 13px; flex-shrink: 0; }
+  .icon-btn.copied { border-color: var(--ok); color: var(--ok); }
+
+  /* the bridge connector, centered between panels */
+  .bridge-node {
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    z-index: 3;
+  }
+
+  .translate-btn {
+    width: 56px;
+    height: 56px;
+    border-radius: 50%;
+    background: var(--gold);
+    border: 3px solid var(--parchment);
+    box-shadow: 0 0 0 1px var(--ink);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    transition: transform 0.15s, background 0.15s;
+  }
+  .translate-btn:hover { transform: scale(1.06); background: var(--gold-soft); }
+  .translate-btn:active { transform: scale(0.96); }
+  .translate-btn svg { width: 22px; height: 22px; color: var(--ink); }
+  .translate-btn.loading svg { animation: pulse-spin 0.9s linear infinite; }
+  @keyframes pulse-spin { to { transform: rotate(360deg); } }
+
+  @media (max-width: 640px) {
+    .panels { grid-template-columns: 1fr; }
+    .panel.source { border-right: none; border-bottom: 1px solid var(--line); }
+    .bridge-node { top: unset; left: 50%; bottom: unset; position: relative; transform: none; margin: -20px auto; display: flex; justify-content: center; }
+    .lang-bar { grid-template-columns: 1fr 44px 1fr; }
+  }
+
+  .status-row {
+    margin-top: 14px;
+    min-height: 20px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 12px;
+    color: var(--slate);
+  }
+  .status-row.err { color: var(--err); }
+
+  footer {
+    margin-top: 40px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 11px;
+    color: var(--slate);
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <div class="brand">Lingua <em>Bridge</em></div>
+      <div class="brand-sub">Translation Tool — Task 1</div>
+    </div>
+  </header>
+
+  <div class="lang-bar">
+    <div class="lang-select">
+      <label for="sourceLang">From</label>
+      <select id="sourceLang"></select>
+    </div>
+    <button class="swap-btn" id="swapBtn" title="Swap languages" aria-label="Swap languages">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10l-4 4 4 4"/><path d="M3 14h13a4 4 0 0 0 4-4"/><path d="M17 14l4-4-4-4"/><path d="M21 10H8a4 4 0 0 0-4 4"/></svg>
+    </button>
+    <div class="lang-select">
+      <label for="targetLang">To</label>
+      <select id="targetLang"></select>
+    </div>
+  </div>
+
+  <div class="panels">
+    <div class="panel source">
+      <div class="panel-head">
+        <span class="panel-label">Enter text</span>
+        <span class="char-count" id="charCount">0 / 500</span>
+      </div>
+      <textarea id="sourceText" placeholder="Type or paste text to translate…" maxlength="500"></textarea>
+      <div class="panel-foot">
+        <button class="icon-btn" id="listenSourceBtn" title="Listen to source text">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          Listen
+        </button>
+      </div>
+    </div>
+
+    <div class="panel target">
+      <div class="panel-head">
+        <span class="panel-label">Translation</span>
+        <span class="char-count" id="statusBadge"></span>
+      </div>
+      <div class="output-text placeholder" id="outputText">Your translation will appear here.</div>
+      <div class="panel-foot">
+        <button class="icon-btn" id="listenTargetBtn" title="Listen to translation" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>
+          Listen
+        </button>
+        <button class="icon-btn" id="copyBtn" title="Copy translation" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="1"/><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1"/></svg>
+          Copy
+        </button>
+      </div>
+    </div>
+
+    <div class="bridge-node">
+      <button class="translate-btn" id="translateBtn" title="Translate" aria-label="Translate">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/><path d="M13 5l7 7-7 7"/></svg>
+      </button>
+    </div>
+  </div>
+
+  <div class="status-row" id="statusRow"></div>
+
+  <footer>
+    Translation via MyMemory Translation API · Text-to-speech via your browser's built-in speech engine
+  </footer>
+
+</div>
+
+<script>
+  const LANGUAGES = [
+    { code: 'en', name: 'English' },
+    { code: 'ur', name: 'Urdu' },
+    { code: 'ar', name: 'Arabic' },
+    { code: 'es', name: 'Spanish' },
+    { code: 'fr', name: 'French' },
+    { code: 'de', name: 'German' },
+    { code: 'zh', name: 'Chinese (Simplified)' },
+    { code: 'hi', name: 'Hindi' },
+    { code: 'tr', name: 'Turkish' },
+    { code: 'ru', name: 'Russian' },
+    { code: 'ja', name: 'Japanese' },
+    { code: 'ko', name: 'Korean' },
+    { code: 'it', name: 'Italian' },
+    { code: 'pt', name: 'Portuguese' },
+    { code: 'fa', name: 'Persian' },
+    { code: 'bn', name: 'Bengali' },
+    { code: 'pa', name: 'Punjabi' },
+    { code: 'nl', name: 'Dutch' },
+  ];
+
+  const sourceLangSel = document.getElementById('sourceLang');
+  const targetLangSel = document.getElementById('targetLang');
+  const sourceText = document.getElementById('sourceText');
+  const outputText = document.getElementById('outputText');
+  const charCount = document.getElementById('charCount');
+  const statusBadge = document.getElementById('statusBadge');
+  const statusRow = document.getElementById('statusRow');
+  const translateBtn = document.getElementById('translateBtn');
+  const swapBtn = document.getElementById('swapBtn');
+  const copyBtn = document.getElementById('copyBtn');
+  const listenSourceBtn = document.getElementById('listenSourceBtn');
+  const listenTargetBtn = document.getElementById('listenTargetBtn');
+
+  LANGUAGES.forEach(l => {
+    sourceLangSel.add(new Option(l.name, l.code));
+    targetLangSel.add(new Option(l.name, l.code));
+  });
+  sourceLangSel.value = 'en';
+  targetLangSel.value = 'ur';
+
+  let lastTranslation = '';
+
+  sourceText.addEventListener('input', () => {
+    charCount.textContent = `${sourceText.value.length} / 500`;
+  });
+
+  swapBtn.addEventListener('click', () => {
+    const s = sourceLangSel.value;
+    sourceLangSel.value = targetLangSel.value;
+    targetLangSel.value = s;
+    swapBtn.classList.add('spin');
+    setTimeout(() => swapBtn.classList.remove('spin'), 400);
+    if (lastTranslation) {
+      sourceText.value = lastTranslation;
+      charCount.textContent = `${sourceText.value.length} / 500`;
+      doTranslate();
+    }
+  });
+
+  function setStatus(msg, isErr) {
+    statusRow.textContent = msg || '';
+    statusRow.classList.toggle('err', !!isErr);
+  }
+
+  async function doTranslate() {
+    const text = sourceText.value.trim();
+    if (!text) {
+      setStatus('Type something to translate.', true);
+      return;
+    }
+    const from = sourceLangSel.value;
+    const to = targetLangSel.value;
+    if (from === to) {
+      setStatus('Source and target languages are the same.', true);
+      return;
+    }
+
+    translateBtn.classList.add('loading');
+    translateBtn.disabled = true;
+    statusBadge.textContent = 'translating…';
+    setStatus('');
+
+    try {
+      const url = `https://api.mymemory.translated.net/get?q=${encodeURIComponent(text)}&langpair=${from}|${to}`;
+      const res = await fetch(url);
+      if (!res.ok) throw new Error(`Request failed (${res.status})`);
+      const data = await res.json();
+      const translated = data?.responseData?.translatedText;
+      if (!translated) throw new Error('No translation returned');
+
+      lastTranslation = translated;
+      outputText.textContent = translated;
+      outputText.classList.remove('placeholder');
+      outputText.setAttribute('lang', to);
+      copyBtn.disabled = false;
+      listenTargetBtn.disabled = false;
+      statusBadge.textContent = `${from} → ${to}`;
+
+      if (data.responseDetails && String(data.responseDetails).toLowerCase().includes('warning')) {
+        setStatus('Note: translation quality may be limited for this language pair.', false);
+      }
+    } catch (err) {
+      setStatus(`Couldn't translate: ${err.message}`, true);
+      statusBadge.textContent = '';
+    } finally {
+      translateBtn.classList.remove('loading');
+      translateBtn.disabled = false;
+    }
+  }
+
+  translateBtn.addEventListener('click', doTranslate);
+  sourceText.addEventListener('keydown', (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key === 'Enter') doTranslate();
+  });
+
+  copyBtn.addEventListener('click', async () => {
+    if (!lastTranslation) return;
+    try {
+      await navigator.clipboard.writeText(lastTranslation);
+      copyBtn.classList.add('copied');
+      const original = copyBtn.innerHTML;
+      copyBtn.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 6L9 17l-5-5"/></svg> Copied';
+      setTimeout(() => {
+        copyBtn.classList.remove('copied');
+        copyBtn.innerHTML = original;
+      }, 1500);
+    } catch {
+      setStatus('Copy failed — select and copy manually.', true);
+    }
+  });
+
+  function speak(text, langCode) {
+    if (!('speechSynthesis' in window)) {
+      setStatus('Text-to-speech is not supported in this browser.', true);
+      return;
+    }
+    if (!text) return;
+    window.speechSynthesis.cancel();
+    const utter = new SpeechSynthesisUtterance(text);
+    utter.lang = langCode;
+    window.speechSynthesis.speak(utter);
+  }
+
+  listenSourceBtn.addEventListener('click', () => speak(sourceText.value.trim(), sourceLangSel.value));
+  listenTargetBtn.addEventListener('click', () => speak(lastTranslation, targetLangSel.value));
+</script>
+</body>
+</html>
